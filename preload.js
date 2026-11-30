@@ -4,6 +4,18 @@ contextBridge.exposeInMainWorld("electronAPI", {
   getVersion: () => ipcRenderer.invoke("app:getVersion")
 });
 
+contextBridge.exposeInMainWorld("electronUpdater", {
+  getStatus: () => ipcRenderer.invoke("updater:get-status"),
+  check: () => ipcRenderer.invoke("updater:check"),
+  onStatus: (callback) => {
+    const listener = (_event, status) => callback(status);
+    ipcRenderer.on("updater:status", listener);
+    return () => {
+      ipcRenderer.removeListener("updater:status", listener);
+    };
+  },
+});
+
 contextBridge.exposeInMainWorld('electronNotificationAPI', {
   showNotification: (title, body, taskId) =>
     ipcRenderer.invoke('show-notification', title, body, taskId),

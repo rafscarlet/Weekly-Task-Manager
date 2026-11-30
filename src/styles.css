@@ -265,6 +265,18 @@
     cursor: grabbing;
   }
 
+  .description-link {
+    color: rgb(var(--primary));
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    word-break: break-all;
+    cursor: pointer;
+  }
+
+  .description-link:hover {
+    text-decoration-thickness: 2px;
+  }
+
   .input-label {
     font-size: 0.8rem;
     font-weight: 400;

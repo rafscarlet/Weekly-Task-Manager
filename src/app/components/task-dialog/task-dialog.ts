@@ -7,10 +7,11 @@ import { FormsModule } from '@angular/forms';
 import { ToastService } from '../../services/toast.service';
 import { DEFAULT_REMINDER, NotificationService, UNIT_LABELS } from '../../services/notification.service';
 import { DateService } from '../../services/date.service';
+import { LinkifyPipe } from '../../helpers/linkify.pipe';
 
 @Component({
   selector: 'app-task-dialog',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, LinkifyPipe],
   templateUrl: './task-dialog.html',
 })
 export class TaskDialog {
@@ -19,7 +20,6 @@ export class TaskDialog {
   @Input() notificationOpened: boolean = false;
 
   @Output() closed = new EventEmitter<void>();
-  @Output() saved = new EventEmitter<TaskCard>();
 
   @ViewChild('title')
   titleInput!: ElementRef<HTMLInputElement>;
@@ -164,27 +164,25 @@ export class TaskDialog {
       ).values()
     );
 
-    if (!editable.completedAt && editable.completed && editable.deadline) {
-      editable.completedAt = editable.date;
-    }
+    const completedAt = editable.completed && editable.deadline
+      ? this.clampCompletedAt(editable.completedAt ?? editable.date, editable.date)
+      : undefined;
 
     const taskToSave = {
-      ...editable, 
-      title, 
+      ...editable,
+      title,
       description,
-      completedAt: editable.completed && editable.deadline ? editable.completedAt : undefined,
+      completedAt,
       reminderTimes: distinctReminders
     }
 
     if (this.action === 'create') {
-      this.tasksService.addTask({ ...taskToSave });
+      this.tasksService.addTask(taskToSave);
     } else {
       this.tasksService.updateTask(this.task.id, taskToSave);
     }
 
-    this.saved.emit(taskToSave);
-    this.action = 'view';
-    this.resetEditorState();
+    this.clearEdit();
   }
 
   protected clearEdit(): void {
@@ -201,6 +199,31 @@ export class TaskDialog {
   protected setDeadline(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.editableTask.update(task => task? {...task ,deadline: input.value || undefined }: null);
+  }
+
+  protected setDate(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (!input.value) {
+      input.value = this.editableTask()?.date ?? '';
+      return;
+    }
+    this.updateTaskField('date', input.value);
+  }
+
+  protected setCompletedAt(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (!input.value) {
+      input.value = this.editableTask()?.completedAt ?? '';
+      return;
+    }
+    this.updateTaskField('completedAt', input.value);
+  }
+
+  private clampCompletedAt(completedAt: string, startDate: string): string {
+    const today = this.today();
+    if (completedAt > today) return today;
+    if (completedAt < startDate) return startDate;
+    return completedAt;
   }
 
   clearTime(): void {

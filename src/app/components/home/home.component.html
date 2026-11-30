@@ -42,8 +42,26 @@
       </p>
     </div>
 
+    @if (showDeadlineRow()) {
+    <div class="mx-3 -mt-1 h-4 shrink-0 flex items-center gap-2 leading-none">
+      @if (currentDate() === (day | date: 'yyyy-MM-dd')) {
+      <span class="flex-1 h-px bg-danger"></span>
+      <span class="flex items-center gap-1 text-xs font-semibold text-danger whitespace-nowrap"
+        [title]="deadlineSummary().count + ' pending task(s) with a deadline'">
+        <i class="material-symbols-rounded" style="font-size: 14px" aria-hidden="true">warning</i>
+        {{ deadlineSummary().count }} {{ deadlineSummary().count === 1 ? 'task' : 'tasks' }} with deadline
+        @if (deadlineSummary().overdue > 0) {
+        · {{ deadlineSummary().overdue }} overdue
+        }
+      </span>
+      <span class="flex-1 h-px bg-danger"></span>
+      }
+    </div>
+    }
+
     <div
-      class="mx-3 mt-3 shrink-0 p-3 flex items-center gap-2 text-text-secondary border-b border-border hover:cursor-pointer"
+      class="mx-3 shrink-0 p-3 flex items-center gap-2 text-text-secondary border-b border-border hover:cursor-pointer"
+      [class.mt-3]="!showDeadlineRow()"
       (click)="newTask(getDateKey(day))">
 
       <i class="material-symbols-rounded p-1 border rounded border-border icon-button bg-surface-hover hover:bg-primary-hover text-primary hover:text-on-primary"
@@ -149,17 +167,24 @@
       </span>
       }
 
-      <p class="text-sm text-text-secondary line-clamp-2" [attr.title]="task.description">
-        {{ task.description }}
+      <p class="w-full min-w-0 text-sm text-text-secondary line-clamp-2 wrap-break-word" [attr.title]="task.description">
+        @for (seg of task.description | linkify; track $index) {
+          @if (seg.kind === 'link') {
+            <a class="description-link" [href]="seg.href" [title]="seg.href" draggable="false"
+              (click)="$event.stopPropagation()" (dblclick)="$event.stopPropagation()">{{ seg.text }}</a>
+          } @else {{{ seg.text }}}
+        }
       </p>
-      @if (task.deadline) {
-      <span class="flex items-center gap-1 text-danger text-sm font-semibold"
-        [attr.title]="'Deadline: ' + (task.deadline | date: 'dd/MM')">
-        <i class="material-symbols-rounded" [ngStyle]="{ 'font-size': '20px' }">
-          warning
-        </i>
-        Deadline:
-        {{ task.deadline | date: 'dd/MM' }}
+      @if (deadlineLabel(task); as label) {
+      <span class="flex items-center gap-1 text-sm font-semibold"
+        [ngClass]="{
+          'text-danger': label.tone === 'danger',
+          'text-warning': label.tone === 'warning',
+          'text-text-secondary': label.tone === 'muted'
+        }"
+        [attr.title]="'Deadline: ' + (task.deadline | date: 'EEE dd/MM/yyyy')">
+        <i class="material-symbols-rounded" style="font-size: 18px" aria-hidden="true">{{ label.icon }}</i>
+        {{ label.text }}
       </span>
       }
     </span>
@@ -179,7 +204,6 @@
     [task]="selectedTask()!"
     [action]="editingTaskId() === selectedTask()!.id ? 'edit' : newTaskId() === selectedTask()!.id ? 'create' :'view'"
     [notificationOpened]="dialogOpenedFromNotification()"
-    (saved)="taskSaved($event)"
     (closed)="clearTaskEditorState()">
   </app-task-dialog>
 }

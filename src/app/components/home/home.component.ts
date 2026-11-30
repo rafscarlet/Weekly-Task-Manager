@@ -16,11 +16,13 @@ import { Overlay, OverlayModule, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { OptionsMenu } from '../options-menu/options-menu';
 import { NotificationService } from '../../services/notification.service';
+import { LinkifyPipe } from '../../helpers/linkify.pipe';
+import { DeadlineLabel, deadlineDisplayDate, deadlineLabel } from '../../helpers/deadline.helper';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, DragDropModule, FormsModule, TaskDialog, OverlayModule],
+  imports: [CommonModule, DragDropModule, FormsModule, TaskDialog, OverlayModule, LinkifyPipe],
   templateUrl: './home.component.html',
   styleUrl: './home.component.css'
 })
@@ -86,14 +88,29 @@ export class HomeComponent {
   }
 
   getTasksForDay(date: string): TaskCard[] {
-    const tasks = this.tasks().filter(task => 
-      (this.showCompleted() || !task.completed) && 
-      task.deadline ? (
-        date >= task.date && 
-        (date > this.currentDate() ? task.date === date : true) && 
-        (task.completedAt? date <= task.completedAt : true) )
-      : task.date === date );
-    return tasks;
+    const today = this.currentDate();
+    return this.tasks().filter(task => {
+      if (task.completed && !this.showCompleted()) return false;
+      if (!task.deadline) return task.date === date;
+      return deadlineDisplayDate(task, today) === date;
+    });
+  }
+
+  protected readonly deadlineSummary = computed(() => {
+    const today = this.currentDate();
+    const pending = this.tasks().filter(task =>
+      task.deadline && !task.completed && task.date <= today
+    );
+    const overdue = pending.filter(task => task.deadline! < today).length;
+    return { count: pending.length, overdue };
+  });
+
+  protected readonly showDeadlineRow = computed(() =>
+    this.visibleWeekContainsToday() && this.deadlineSummary().count > 0
+  );
+
+  protected deadlineLabel(task: TaskCard): DeadlineLabel | null {
+    return deadlineLabel(task, this.currentDate());
   }
 
   isOverdue(task: TaskCard, date: string): boolean {
@@ -187,7 +204,7 @@ export class HomeComponent {
     });
 
      component.instance.duplicate.subscribe(() => {
-      this.tasksService.addTask({ ...task, id: this.tasksService.createTaskId() });
+      this.tasksService.addTask({ ...task, id: this.tasksService.createTaskId(), completed: false });
       this.closeMenu();
     });
 
@@ -232,13 +249,6 @@ export class HomeComponent {
     this.editingTaskId.set(null);
     this.newTaskId.set(null);
     this.dialogOpenedFromNotification.set(false);
-  }
-
-  protected taskSaved(task: TaskCard): void {
-    const updatedTask = this.tasks().find(candidate => candidate.id === task.id) ?? task;
-    this.selectedTask.set(updatedTask);
-    this.editingTaskId.set(null);
-    this.newTaskId.set(null);
   }
 
   editTask(task: TaskCard): void {

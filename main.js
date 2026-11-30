@@ -33,7 +33,15 @@ let tasksCache = [];
 let tagsCache = [];
 let settingsCache = {};
 
-const checkUpdatesEvery = 4 * 60 * 60 * 1000; // every 4 hours
+const checkUpdatesEvery = 60 * 60 * 1000; // every hour
+
+const APP_USER_MODEL_ID = app.isPackaged
+  ? "com.rafscarlet.calendartasks"
+  : "com.rafscarlet.calendartasks.dev";
+
+if (process.platform === "win32") {
+  app.setAppUserModelId(APP_USER_MODEL_ID);
+}
 
 function ensureUserDataFolder() {
   const dir = app.getPath("userData");
@@ -105,6 +113,34 @@ function saveTasks(tasks = tasksCache) {
 ipcMain.handle("app:getVersion", () => {
   return app.getVersion();
 });
+
+//// Updater status ////
+
+// Single source of truth for the update state; the renderer only mirrors it.
+let updateStatus = { state: app.isPackaged ? "idle" : "disabled" };
+
+function setUpdateStatus(status) {
+  updateStatus = status;
+  mainWindow?.webContents.send("updater:status", updateStatus);
+}
+
+// Busy states: starting another check here would be pointless or would restart a download.
+const UPDATE_BUSY_STATES = ["checking", "downloading", "downloaded"];
+
+async function runUpdateCheck() {
+  if (!app.isPackaged || UPDATE_BUSY_STATES.includes(updateStatus.state)) {
+    return updateStatus;
+  }
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch (error) {
+    setUpdateStatus({ state: "error", message: String(error?.message ?? error) });
+  }
+  return updateStatus;
+}
+
+ipcMain.handle("updater:get-status", () => updateStatus);
+ipcMain.handle("updater:check", () => runUpdateCheck());
 
 ipcMain.handle("notifications:supported", () => {
   return Notification.isSupported();
@@ -389,6 +425,16 @@ function createWindow() {
 
   mainWindow = win;
 
+  if (process.platform === "win32" && app.isPackaged) {
+    win.setAppDetails({
+      appId: APP_USER_MODEL_ID,
+      appIconPath: process.execPath,
+      appIconIndex: 0,
+      relaunchCommand: `"${process.execPath}"`,
+      relaunchDisplayName: "Calendar Tasks",
+    });
+  }
+
   win.once("ready-to-show", () => {
     win.maximize();
     win.show();
@@ -404,7 +450,13 @@ function createWindow() {
   win.webContents.on("will-navigate", (event, url) => {
     if (url !== win.webContents.getURL()) {
       event.preventDefault();
-      shell.openExternal(url);
+      // Only hand web links to the OS; other schemes (file:, ms-settings:, ...)
+      // could launch local programs.
+      if (/^https?:\/\//i.test(url)) {
+        shell.openExternal(url);
+      } else {
+        console.warn("Blocked navigation to non-web URL:", url);
+      }
     }
   });
 
@@ -441,18 +493,30 @@ function setupAutoUpdater() {
   }
   autoUpdater.on("checking-for-update", () => {
     console.log("Checking for updates...");
+    setUpdateStatus({ state: "checking" });
   });
 
   autoUpdater.on("update-available", (info) => {
     console.log("Update available:", info.version);
+    setUpdateStatus({ state: "downloading", version: info.version, percent: 0 });
+  });
+
+  autoUpdater.on("download-progress", (progress) => {
+    setUpdateStatus({
+      ...updateStatus,
+      state: "downloading",
+      percent: Math.round(progress.percent),
+    });
   });
 
   autoUpdater.on("update-not-available", () => {
     console.log("No update available");
+    setUpdateStatus({ state: "up-to-date", checkedAt: Date.now() });
   });
 
-  autoUpdater.on("update-downloaded", () => {
+  autoUpdater.on("update-downloaded", (info) => {
     console.log("UPDATE DOWNLOADED EVENT FIRED");
+    setUpdateStatus({ state: "downloaded", version: info.version });
 
     dialog
       .showMessageBox({
@@ -468,13 +532,14 @@ function setupAutoUpdater() {
 
   autoUpdater.on("error", (error) => {
     console.error("Update error:", error);
+    setUpdateStatus({ state: "error", message: error?.message ?? String(error) });
   });
 
-  autoUpdater.checkForUpdates();
+  runUpdateCheck();
 
   setInterval(() => {
-    autoUpdater.checkForUpdates();
-  }, checkUpdatesEvery); 
+    runUpdateCheck();
+  }, checkUpdatesEvery);
 }
 
 //// Tray ////

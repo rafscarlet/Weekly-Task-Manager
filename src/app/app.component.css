@@ -23,6 +23,51 @@ header {
     color: rgb(var(--on-primary));
 }
 
+.update-btn {
+    position: absolute;
+    left: 1.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 2.5rem;
+    padding: 0 0.9rem;
+
+    border-radius: 9999px;
+    border: 1px solid rgb(var(--on-primary) / 0.18);
+    background: rgb(var(--on-primary) / 0.08);
+    color: rgb(var(--on-primary));
+
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: background 150ms ease, border-color 150ms ease;
+}
+
+.update-btn .material-symbols-rounded {
+    font-size: 1.2rem;
+}
+
+.update-btn:hover:not(:disabled) {
+    cursor: pointer;
+    background: rgb(var(--on-primary) / 0.16);
+    border-color: rgb(var(--on-primary) / 0.32);
+}
+
+.update-btn:disabled {
+    opacity: 0.75;
+    cursor: default;
+}
+
+.spin {
+    animation: update-spin 1s linear infinite;
+}
+
+@keyframes update-spin {
+    to { transform: rotate(360deg); }
+}
+
 footer {
     display: flex;
     align-items: center;

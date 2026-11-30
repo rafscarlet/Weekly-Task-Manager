@@ -35,10 +35,17 @@ Also, the AI usage for this app's creation is minimal as one of its main purpose
 
 ## Download 
 
+### Windows
 Go to the [**Releases**](https://github.com/rafscarlet/Weekly-Task-Manager/releases) section and download: 
-**Calendar Tasks Setup.exe**
+**Calendar Tasks Setup-[version].exe**
 
 Run the installer and follow the instructions. Any new updates will be downloaded automatically thanks to Electron Updater!
+
+### Linux, MacOS
+Go to the [**Releases**](https://github.com/rafscarlet/Weekly-Task-Manager/releases) section and download: 
+**Calendar Tasks Setup-[version].AppImage**
+
+Please note that since the app is tested on *Windows* OS, the Linux/MacOS version might arrise more bugs than expected. You can still report them through the report form, but please also specify which OS you are running. :) 
 
 ## Screenshots 
 

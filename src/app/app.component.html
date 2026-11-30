@@ -1,6 +1,13 @@
 <app-toast></app-toast>
 
 <header>
+    <button type="button" class="update-btn" [title]="updateView().title"
+        [disabled]="updateBusy()" [attr.data-state]="updateStatus().state" (click)="checkForUpdates()">
+        <span class="material-symbols-rounded" aria-hidden="true"
+            [class.spin]="updateStatus().state === 'checking'">{{ updateView().icon }}</span>
+        <span aria-live="polite">{{ updateView().text }}</span>
+    </button>
+
     <div class="header-title">
         <span class="material-symbols-rounded" aria-hidden="true">checklist</span>
         <span>Weekly Tasks</span>
