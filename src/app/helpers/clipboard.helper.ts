@@ -48,7 +48,10 @@ export function formatTasksForClipboard(
         `${task.tag ? `[${task.tag.name}] ` : ''}` +
         `${task.title}` +
         `${task.description ? `: ${task.description}` : ''}` +
-        `${task.deadline && showDeadline ? ` (Deadline: ${task.deadline})` : ''}`
+        `${task.deadline && showDeadline ? ` (Deadline: ${task.deadline})` : ''}` +
+        (task.subtasks ?? [])
+          .map(subtask => `\n      ${subtask.completed ? '[✓]' : '[   ]'} ${subtask.title}`)
+          .join('')
       ).join('\n');
 
       return `${label}\n${lines}\n`;

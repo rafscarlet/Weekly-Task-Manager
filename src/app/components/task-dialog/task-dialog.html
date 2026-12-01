@@ -82,6 +82,28 @@
             </p>
           </div>
 
+          @if (liveTask().subtasks?.length) {
+          <div>
+            <p class="input-label">
+              Subtasks
+              <span class="ml-1 text-text-secondary font-normal">
+                {{ (liveTask().subtasks | subtaskProgress).done }}/{{ liveTask().subtasks!.length }}
+              </span>
+            </p>
+            <ul class="mt-1 flex flex-col gap-1">
+              @for (subtask of liveTask().subtasks; track subtask.id) {
+              <li class="flex items-start gap-2 text-sm">
+                <input type="checkbox" class="round-checkbox mt-0.5"
+                  [checked]="subtask.completed" (change)="toggleViewSubtask(subtask.id)" />
+                <span class="min-w-0 wrap-break-word"
+                  [class.line-through]="subtask.completed"
+                  [class.text-text-secondary]="subtask.completed">{{ subtask.title }}</span>
+              </li>
+              }
+            </ul>
+          </div>
+          }
+
 
           @if (task.deadline) {
           <div>
@@ -101,10 +123,10 @@
             <p class="input-label">
               Status
             </p>
-            <p class="mt-1 text-sm font-bold" [class.text-success]="task.completed" [class.text-warning]="!task.completed">
-              {{ task.completed ? 'Completed' : 'Pending' }}
-              @if(task.completed && task.completedAt) {
-                <span class="text-text-secondary font-medium"> at: {{ task.completedAt }}</span>
+            <p class="mt-1 text-sm font-bold" [class.text-success]="liveTask().completed" [class.text-warning]="!liveTask().completed">
+              {{ liveTask().completed ? 'Completed' : 'Pending' }}
+              @if(liveTask().completed && liveTask().completedAt) {
+                <span class="text-text-secondary font-medium"> at: {{ liveTask().completedAt }}</span>
               }
             </p>
           </div>
@@ -340,12 +362,50 @@
         </div>
 
         <div>
-          <p class="input-label italic">
-            ~ Subtasks coming soon 💡 ~
-          </p>
+          <div class="flex items-center justify-between w-full">
+            <p class="input-label">
+              Subtasks <span class="text-primary bg-on-primary rounded p-1">new💡</span>
+              <span class="ml-1 text-text-secondary font-normal">
+                {{ editableTask()?.subtasks?.length ?? 0 }}/{{ maxSubtasks }}
+              </span>
+            </p>
+            <button type="button"
+                class="outline-button p-2 pr-2 border-primary text-primary hover:bg-primary/10 hover:border-primary disabled:opacity-50"
+                [disabled]="(editableTask()?.subtasks?.length ?? 0) >= maxSubtasks"
+                (click)="addSubtask()">
+                <i class="material-symbols-rounded"> add </i>
+                Add Subtask
+            </button>
+          </div>
 
+          <div class="mt-2 flex flex-col gap-2">
+            @for (subtask of editableTask()?.subtasks ?? []; track subtask.id) {
+            <span class="flex gap-4 items-center">
+              <input type="checkbox" class="round-checkbox"
+                [checked]="subtask.completed"
+                (change)="updateSubtask(subtask.id, { completed: !subtask.completed })" />
+              <input
+                type="text" [id]="'subtask-' + subtask.id"
+                placeholder="Find Maya bee"
+                maxlength="500"
+                class="input-text"
+                [class.line-through]="subtask.completed"
+                [value]="subtask.title"
+                (input)="updateSubtask(subtask.id, { title: $any($event.target).value })"
+                (keydown.enter)="onSubtaskEnter($event)"
+                />
+              <button type="button" class="remove-btn icon-button" title="Remove subtask"
+                (click)="removeSubtask(subtask.id)">
+                <i class="material-symbols-rounded"> delete </i>
+              </button>
+            </span>
+            } @empty {
+            <p class="text-sm text-text-secondary italic">
+              Divide and conquer! Break your task into smaller subtasks.
+            </p>
+            }
+          </div>
         </div>
-        
         <div>
           <p class="input-label">
             Tag

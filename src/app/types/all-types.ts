@@ -28,12 +28,21 @@ export type ValueLabels = {
   label: string;
 }
 
+export type Subtask = {
+  id: number;
+  title: string; 
+  completed: boolean;
+}
+
+export const MAX_SUBTASKS = 10;
+
 export interface Task {
   id: number;
   date: string;
   time?: string;
   title: string;
   description: string;
+  subtasks?: Subtask[];
   completed: boolean;
   completedAt?: string;
   reminderEnabled?: boolean;
@@ -66,4 +75,5 @@ export type ToastItem = {
   state: ToastState;
   fading?: boolean;
   action?: (() => void) | null;
+  actionLabel?: string;
 }

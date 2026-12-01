@@ -125,9 +125,12 @@
 </div>
 
 <ng-template #taskTemplate let-task let-date="date">
-  <div class="relative group w-full min-w-0 flex flex-row items-start gap-2 overflow-hidden rounded-xl p-2 
+  <div class="group w-full min-w-0 flex flex-col overflow-hidden rounded-xl p-2
     border-b border-border transition-all duration-150 rgb(var(--primary) / 0.3)"
     [ngClass]="isOverdue(task, date) ? 'bg-danger/10 border-danger' : ''" title="Double Click to edit task">
+
+  <!-- Top: checkbox + task details (options button is centered on this part only) -->
+  <div class="relative w-full min-w-0 flex flex-row items-start gap-2">
     <button #optionsButton type="button" class="icon-button absolute top-1/2 -translate-y-1/2 right-2 rounded-3xl 
       flex flex-col items-center p-2 border border-primary bg-surface opacity-0 
       pointer-events-none text-primary shadow-sm group-hover:opacity-100 
@@ -175,6 +178,7 @@
           } @else {{{ seg.text }}}
         }
       </p>
+
       @if (deadlineLabel(task); as label) {
       <span class="flex items-center gap-1 text-sm font-semibold"
         [ngClass]="{
@@ -188,6 +192,42 @@
       </span>
       }
     </span>
+  </div>
+
+  @if (task.subtasks?.length) {
+      @let progress = task.subtasks | subtaskProgress;
+      <div class="w-full min-w-0 mt-2 mr-2 px-4 py-1" (click)="$event.stopPropagation()" (dblclick)="$event.stopPropagation()">
+        <button type="button" class="flex w-full items-center gap-2 text-xs font-semibold text-text-secondary cursor-pointer"
+          [title]="isSubtasksExpanded(task.id) ? 'Hide subtasks' : 'Show subtasks'"
+          [attr.aria-expanded]="isSubtasksExpanded(task.id)"
+          (click)="toggleSubtasksExpanded(task.id)">
+          <i class="material-symbols-rounded transition-transform" style="font-size: 16px" aria-hidden="true"
+            [class.rotate-90]="isSubtasksExpanded(task.id)">chevron_right</i>
+          <span>{{ progress.done }}/{{ progress.total }}</span>
+          <span class="flex-1 h-1 rounded-full bg-border overflow-hidden">
+            <span class="block h-full rounded-full transition-all"
+              [class.bg-primary]="progress.done < progress.total"
+              [class.bg-success]="progress.done === progress.total"
+              [style.width.%]="progress.percent"></span>
+          </span>
+        </button>
+
+        @if (isSubtasksExpanded(task.id)) {
+        <ul class="mt-2 ml-1 flex flex-col gap-1">
+          @for (subtask of task.subtasks; track subtask.id) {
+          <li class="flex items-center gap-2 text-sm">
+            <input type="checkbox" class="round-checkbox w-4 h-4 mt-0.5 shrink-0"
+              [checked]="subtask.completed" (change)="toggleSubtask(task.id, subtask.id)" />
+            <span class="min-w-0 line-clamp-2 wrap-break-word"
+              [class.line-through]="subtask.completed"
+              [class.text-text-secondary]="subtask.completed"
+              [title]="subtask.title">{{ subtask.title }}</span>
+          </li>
+          }
+        </ul>
+        }
+      </div>
+  }
   </div>
 </ng-template>
 

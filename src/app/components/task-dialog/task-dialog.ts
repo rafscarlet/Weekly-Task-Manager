@@ -1,6 +1,6 @@
 import { Component, Input, Output, EventEmitter, inject, signal, effect, ViewChild, ElementRef, computed} from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Reminder, TaskCard, Unit } from '../../types/all-types';
+import { MAX_SUBTASKS, Reminder, Subtask, TaskCard, Unit } from '../../types/all-types';
 import { TasksService } from '../../services/tasks.service';
 import { TagService } from '../../services/tag.service';
 import { FormsModule } from '@angular/forms';
@@ -8,10 +8,11 @@ import { ToastService } from '../../services/toast.service';
 import { DEFAULT_REMINDER, NotificationService, UNIT_LABELS } from '../../services/notification.service';
 import { DateService } from '../../services/date.service';
 import { LinkifyPipe } from '../../helpers/linkify.pipe';
+import { SubtaskProgressPipe } from '../../helpers/subtask-progress.pipe';
 
 @Component({
   selector: 'app-task-dialog',
-  imports: [CommonModule, FormsModule, LinkifyPipe],
+  imports: [CommonModule, FormsModule, LinkifyPipe, SubtaskProgressPipe],
   templateUrl: './task-dialog.html',
 })
 export class TaskDialog {
@@ -43,8 +44,16 @@ export class TaskDialog {
 
   selectedTag = computed(() => this.tags().find(tag => tag.id === this.editableTask()?.tagId));
 
+  protected readonly maxSubtasks = MAX_SUBTASKS;
+
+  private readonly taskId = signal<number | null>(null);
+  protected readonly liveTask = computed(() =>
+    this.tasks().find(candidate => candidate.id === this.taskId()) ?? this.task
+  );
+
   ngOnChanges(): void {
     this.highlightTitle.set(false);
+    this.taskId.set(this.task?.id ?? null);
 
     if (this.action === 'edit' || this.action === 'create') {
       this.originalTask = structuredClone(this.task);
@@ -126,6 +135,43 @@ export class TaskDialog {
     this.updateTaskField('reminderTimes', updatedReminders);
   }
 
+  //// Subtasks (edit form: changes the draft, saved with the form) ////
+
+  protected addSubtask(): void {
+    const subtasks = this.editableTask()?.subtasks ?? [];
+    if (subtasks.length >= MAX_SUBTASKS) return;
+
+    const id = subtasks.reduce((max, subtask) => Math.max(max, subtask.id), -1) + 1;
+    this.updateTaskField('subtasks', [...subtasks, { id, title: '', completed: false }]);
+
+    // Wait for the new row to render, then put the cursor in it.
+    setTimeout(() => document.getElementById(`subtask-${id}`)?.focus());
+  }
+
+  protected updateSubtask(id: number, changes: Partial<Omit<Subtask, 'id'>>): void {
+    const subtasks = this.editableTask()?.subtasks ?? [];
+    this.updateTaskField('subtasks', subtasks.map(subtask =>
+      subtask.id === id ? { ...subtask, ...changes } : subtask
+    ));
+  }
+
+  protected removeSubtask(id: number): void {
+    const subtasks = this.editableTask()?.subtasks ?? [];
+    this.updateTaskField('subtasks', subtasks.filter(subtask => subtask.id !== id));
+  }
+
+  /** Enter in a subtask adds the next one instead of submitting the form. */
+  protected onSubtaskEnter(event: Event): void {
+    event.preventDefault();
+    this.addSubtask();
+  }
+
+  //// Subtasks (view mode: saved immediately) ////
+
+  protected toggleViewSubtask(subtaskId: number): void {
+    this.tasksService.toggleSubtask(this.task.id, subtaskId);
+  }
+
   protected updateTaskField<K extends keyof TaskCard>(field: K, value: TaskCard[K]): void {
     this.editableTask.update( task => 
       task ? {
@@ -164,16 +210,26 @@ export class TaskDialog {
       ).values()
     );
 
+    const subtasks = (editable.subtasks ?? [])
+      .map(subtask => ({ ...subtask, title: subtask.title.trim().slice(0, 500) }))
+      .filter(subtask => subtask.title)
+      .slice(0, MAX_SUBTASKS);
+
+    const completed = subtasks.length > 0 && subtasks.every(sub => sub.completed);
+
     const completedAt = editable.completed && editable.deadline
       ? this.clampCompletedAt(editable.completedAt ?? editable.date, editable.date)
       : undefined;
 
+
     const taskToSave = {
       ...editable,
+      completed,
       title,
       description,
       completedAt,
-      reminderTimes: distinctReminders
+      reminderTimes: distinctReminders,
+      subtasks: subtasks.length ? subtasks : undefined,
     }
 
     if (this.action === 'create') {
@@ -181,7 +237,6 @@ export class TaskDialog {
     } else {
       this.tasksService.updateTask(this.task.id, taskToSave);
     }
-
     this.clearEdit();
   }
 
@@ -265,7 +320,8 @@ export class TaskDialog {
       editable.completed !== original.completed ||
       editable.completedAt !== original.completedAt ||
       editable.reminderEnabled !== original.reminderEnabled ||
-      JSON.stringify(editable.reminderTimes) !== JSON.stringify(original.reminderTimes)
+      JSON.stringify(editable.reminderTimes) !== JSON.stringify(original.reminderTimes) ||
+      JSON.stringify(editable.subtasks ?? []) !== JSON.stringify(original.subtasks ?? [])
     );
   }
 

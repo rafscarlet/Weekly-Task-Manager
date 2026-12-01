@@ -114,7 +114,7 @@ export class TasksService {
     this.toastService.showSuccess('Task created!');
   }
 
-  updateTask(id: number, changes: Partial<Omit<TaskCard, 'id'>>): void {
+  updateTask(id: number, changes: Partial<Omit<TaskCard, 'id'>>, options: { silent?: boolean } = {}): void {
     this.updateTasks(tasks =>
       tasks.map(task =>
         task.id === id
@@ -123,11 +123,38 @@ export class TasksService {
       )
     );
 
-    this.toastService.showSuccess('Task updated!');
+    if (!options.silent) {
+      this.toastService.showSuccess('Task updated!');
+    }
   }
 
   deleteTask(id: number): void {
     this.updateTasks(tasks => tasks.filter(task => task.id !== id));
+  }
+
+  setCompleted(id: number, completed: boolean, date: string = this.dateService.currentDate()): void {
+    const task = this._tasks().find(candidate => candidate.id === id);
+    if (!task) return;
+
+    this.updateTask(id, {
+      completed,
+      completedAt: completed && task.deadline ? date : undefined,
+    });
+  }
+
+  toggleSubtask(taskId: number, subtaskId: number): void {
+    const task = this._tasks().find(candidate => candidate.id === taskId);
+    if (!task?.subtasks) return;
+
+    const subtasks = task.subtasks.map(subtask =>
+      subtask.id === subtaskId ? { ...subtask, completed: !subtask.completed } : subtask
+    );
+
+    this.updateTask(taskId, { subtasks }, { silent: true });
+    const allDone = (task?: Task) =>
+      !!task?.subtasks?.length && task.subtasks.every(subtask => subtask.completed);
+
+    this.setCompleted(task.id, allDone({...task, subtasks}));
   }
 
   private updateTasks(updater: (tasks: TaskCard[]) => TaskCard[]): void {
@@ -160,6 +187,7 @@ export class TasksService {
       time: task.time,
       completed: task.completed,
       completedAt: task.completedAt,
+      subtasks: task.subtasks,
       reminderEnabled: task.reminderEnabled,
       reminderTimes: task.reminderTimes,
       deadline: task.deadline,

@@ -17,12 +17,13 @@ import { ComponentPortal } from '@angular/cdk/portal';
 import { OptionsMenu } from '../options-menu/options-menu';
 import { NotificationService } from '../../services/notification.service';
 import { LinkifyPipe } from '../../helpers/linkify.pipe';
+import { SubtaskProgressPipe } from '../../helpers/subtask-progress.pipe';
 import { DeadlineLabel, deadlineDisplayDate, deadlineLabel } from '../../helpers/deadline.helper';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, DragDropModule, FormsModule, TaskDialog, OverlayModule, LinkifyPipe],
+  imports: [CommonModule, DragDropModule, FormsModule, TaskDialog, OverlayModule, LinkifyPipe, SubtaskProgressPipe],
   templateUrl: './home.component.html',
   styleUrl: './home.component.css'
 })
@@ -133,6 +134,27 @@ export class HomeComponent {
     return formatDate(date, 'yyyy-MM-dd', 'en-US');
   }
 
+  //// Subtasks on cards ////
+
+  // UI-only state (not saved): which cards have their subtask list open.
+  private readonly expandedSubtasks = signal<ReadonlySet<number>>(new Set());
+
+  protected isSubtasksExpanded(taskId: number): boolean {
+    return this.expandedSubtasks().has(taskId);
+  }
+
+  protected toggleSubtasksExpanded(taskId: number): void {
+    this.expandedSubtasks.update(ids => {
+      const next = new Set(ids);
+      next.has(taskId) ? next.delete(taskId) : next.add(taskId);
+      return next;
+    });
+  }
+
+  protected toggleSubtask(taskId: number, subtaskId: number): void {
+    this.tasksService.toggleSubtask(taskId, subtaskId);
+  }
+
   toggleTaskCompleted(task: TaskCard, date: string): void {
     const isCompleted = !task.completed;
     const completedAt = isCompleted && task.deadline ? date : undefined;
@@ -204,7 +226,13 @@ export class HomeComponent {
     });
 
      component.instance.duplicate.subscribe(() => {
-      this.tasksService.addTask({ ...task, id: this.tasksService.createTaskId(), completed: false });
+      this.tasksService.addTask({
+        ...task,
+        id: this.tasksService.createTaskId(),
+        completed: false,
+        completedAt: undefined,
+        subtasks: task.subtasks?.map(subtask => ({ ...subtask, completed: false })),
+      });
       this.closeMenu();
     });
 
