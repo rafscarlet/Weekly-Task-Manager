@@ -144,7 +144,14 @@
 
 
     <span class="flex w-full min-w-0 flex-1 flex-col items-start">
-      <span class="flex w-full min-w-0 items-start gap-2">
+      <span class="flex w-full min-w-0 items-center gap-2">
+        @if (task.meetingLink) {
+          <a class="shrink-0 icon-button flex items-center text-primary" [href]="task.meetingLink"
+            [title]="'Join meeting: ' + task.meetingLink" aria-label="Join meeting" draggable="false"
+            (click)="$event.stopPropagation()" (dblclick)="$event.stopPropagation()">
+            <i class="material-symbols-rounded" style="font-size: 18px" aria-hidden="true">videocam</i>
+          </a>
+        }
         <span class="min-w-0 flex-1 line-clamp-2 overflow-hidden wrap-break-word whitespace-normal font-semibold text-text leading-tight mb-1"
           [ngClass]="task.completed ? 'line-through text-text-secondary' : ''">
           {{ task.title }}
@@ -161,7 +168,7 @@
       </span>
 
       @if (task.tag) {
-      <span class="font-semibold tracking-widest text-on-primary px-2 rounded-full flex items-center" [style.background]="task.tag.color"
+      <span class="mb-1 font-semibold tracking-widest text-on-primary px-2 rounded-full flex items-center" [style.background]="task.tag.color"
         style="font-size: 11px" [attr.title]="task.tag.name">
         {{ task.tag.name | uppercase }}
         @if (task.tag.icon){

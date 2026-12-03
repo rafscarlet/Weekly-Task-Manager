@@ -188,6 +188,7 @@ export class TasksService {
       completed: task.completed,
       completedAt: task.completedAt,
       subtasks: task.subtasks,
+      meetingLink: task.meetingLink,
       reminderEnabled: task.reminderEnabled,
       reminderTimes: task.reminderTimes,
       deadline: task.deadline,

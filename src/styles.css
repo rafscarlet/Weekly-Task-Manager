@@ -251,6 +251,11 @@
     transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
   }
 
+  /* Look disabled too, not just block clicks (e.g. "Add subtask" at the limit) */
+  .outline-button:disabled {
+    opacity: 0.45;
+  }
+
   .icon-button {
     transition: transform 150ms ease, box-shadow 150ms ease;
   }
@@ -311,6 +316,54 @@
       color: rgb(var(--on-danger));
       background-color: rgb(var(--danger));
   }
+  /* Small rounded info pill (task view: date, time, deadline countdown) */
+  .view-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.65rem;
+    border-radius: 9999px;
+    border: 1px solid rgb(var(--primary) / 0.3);
+    background: rgb(var(--primary) / 0.1);
+    color: rgb(var(--text));
+    font-weight: 600;
+  }
+
+  .view-chip .material-symbols-rounded {
+    font-size: 16px;
+    color: rgb(var(--primary));
+  }
+
+  /* Deadline chip variants: color comes from tint/border/icon, text stays readable */
+  .view-chip-warning {
+    border-color: rgb(var(--warning) / 0.5);
+    background: rgb(var(--warning) / 0.12);
+  }
+  .view-chip-warning-strong {
+    border-color: rgb(var(--warning));
+    background: rgb(var(--warning) / 0.2);
+  }
+  .view-chip-warning .material-symbols-rounded,
+  .view-chip-warning-strong .material-symbols-rounded {
+    color: rgb(var(--warning));
+  }
+
+  .view-chip-danger {
+    border-color: rgb(var(--danger));
+    background: rgb(var(--danger) / 0.15);
+  }
+  .view-chip-danger .material-symbols-rounded {
+    color: rgb(var(--danger));
+  }
+
+  .view-chip-success {
+    border-color: rgb(var(--success) / 0.5);
+    background: rgb(var(--success) / 0.12);
+  }
+  .view-chip-success .material-symbols-rounded {
+    color: rgb(var(--success));
+  }
+
   .description-link {
     color: rgb(var(--primary));
     text-decoration: underline;

@@ -20,147 +20,169 @@
 
     <div class="custom-scrollbar pr-2 min-h-0 flex-1 overflow-y-auto">
     @if (action === 'view') {
-      <div class="flex min-w-0 p-4 pb-6">
-        <div class="flex flex-col gap-6 flex-1">
-          <div class="flex items-center gap-10 flex-wrap">
-            <div>
-              <p class="input-label">
-                Title
-              </p>
-              <p class="text-lg font-semibold text-text truncate">
-                {{ task.title }}
-              </p>
-            </div>
-            @if(task.time){
-            <div>
-              <p class="input-label">
-                Time
-              </p>
-              <p class="font-semibold text-on-primary bg-primary px-2 rounded-sm text-center">
-                {{ task.time }}
-              </p>
-            </div>
+      @let t = liveTask();
+      <div class="flex gap-8 min-w-0 p-4 pb-6">
+      <div class="flex flex-col gap-6 min-w-0 flex-1">
+
+        @if (isOverdue(t, today())) {
+        <div class="flex items-center gap-2 rounded-lg border border-danger bg-danger/10 px-3 py-2 text-sm font-semibold text-danger">
+          <span class="material-symbols-rounded" aria-hidden="true">warning</span>
+          This task is overdue
+        </div>
+        }
+
+        <!-- Header: tag + status, title, meta chips -->
+        <div class="flex flex-col gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            @if (t.tag; as tag) {
+            <span class="inline-flex items-center rounded-full px-3 py-0.5 text-xs font-bold tracking-widest text-on-primary"
+              [style.background]="tag.color">
+              {{ tag.name | uppercase }}
+            </span>
             }
+            <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold"
+              [ngClass]="t.completed ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning'">
+              <span class="material-symbols-rounded" style="font-size: 14px" aria-hidden="true">
+                {{ t.completed ? 'check_circle' : 'schedule' }}
+              </span>
+              {{ t.completed ? 'Completed' : 'Pending' }}
+            </span>
           </div>
 
-          @if(task.reminderEnabled && task.reminderTimes && task.reminderTimes.length > 0) {
-            <div>
-              <p class="input-label">
-                Notifications
-              </p>
-              <ul class="mt-1">
-                @for (reminder of task.reminderTimes; track reminder.id) {
-                  <li class="flex items-center gap-1 text-text-secondary">
-                    <span class="mx-2 w-2 h-2 rounded-full bg-primary shrink-0"></span>
-                    <span class="text-sm text-text font-semibold">
-                      {{ reminder.value }} 
-                      {{ unitLabels.find(unit => unit.value == reminder.unit)?.label ??'' }}
-                    </span>
-                      before task time
-                    @if(task.formattedReminders) {
-                      (<span class="text-sm text-primary">
-                        @{{task.formattedReminders[reminder.id]}}
-                      </span>)
-                    }
-                  </li>
-                }
-              </ul>
-            </div>
-          }
+          <h2 class="text-2xl font-semibold leading-tight text-text wrap-break-word"
+            [class.line-through]="t.completed" [class.text-text-secondary]="t.completed">
+            {{ t.title }}
+          </h2>
 
+          <div class="flex flex-wrap items-center gap-2 text-sm">
+            <span class="view-chip" title="Date">
+              <span class="material-symbols-rounded" aria-hidden="true">calendar_today</span>
+              {{ t.date | date: 'EEE, d MMM yyyy' }}
+            </span>
+            @if (t.time) {
+            <span class="view-chip" title="Time">
+              <span class="material-symbols-rounded" aria-hidden="true">schedule</span>
+              {{ t.time }}
+            </span>
+            }
+            @if (deadlineView(); as label) {
+            <span class="view-chip"
+              [ngClass]="t.completed ? 'view-chip-success'
+                : label.tone === 'danger' ? 'view-chip-danger'
+                : label.tone === 'warning' ? 'view-chip-warning-strong'
+                : 'view-chip-warning'"
+              [title]="'Deadline: ' + (t.deadline | date: 'EEE, d MMM yyyy')">
+              <span class="material-symbols-rounded" aria-hidden="true">{{ label.icon }}</span>
+              {{ label.text }}
+            </span>
+            }
+          </div>
+        </div>
+        
+        <!-- Description -->
+        @if (t.description) {
           <div>
-            <p class="input-label">
-              Description
-            </p>
-
+            <p class="input-label">Description</p>
             <p class="mt-1 whitespace-pre-wrap wrap-break-word text-sm text-text">
-              @for (seg of task.description | linkify; track $index) {
+              @for (seg of t.description | linkify; track $index) {
                 @if (seg.kind === 'link') {
                   <a class="description-link" [href]="seg.href" [title]="seg.href">{{ seg.text }}</a>
                 } @else {{{ seg.text }}}
-              } @empty {No description}
+              }
             </p>
           </div>
+        }
 
-          @if (liveTask().subtasks?.length) {
-          <div>
+        <!-- Subtasks -->
+        @if (t.subtasks?.length) {
+        @let progress = t.subtasks | subtaskProgress;
+        <div>
+          <div class="flex items-center gap-3">
             <p class="input-label">
               Subtasks
-              <span class="ml-1 text-text-secondary font-normal">
-                {{ (liveTask().subtasks | subtaskProgress).done }}/{{ liveTask().subtasks!.length }}
-              </span>
+              <span class="ml-1 font-normal text-text-secondary">{{ progress.done }}/{{ progress.total }}</span>
             </p>
-            <ul class="mt-1 flex flex-col gap-1">
-              @for (subtask of liveTask().subtasks; track subtask.id) {
-              <li class="flex items-start gap-2 text-sm">
-                <input type="checkbox" class="round-checkbox mt-0.5"
-                  [checked]="subtask.completed" (change)="toggleViewSubtask(subtask.id)" />
-                <span class="min-w-0 wrap-break-word"
-                  [class.line-through]="subtask.completed"
-                  [class.text-text-secondary]="subtask.completed">{{ subtask.title }}</span>
-              </li>
-              }
-            </ul>
+            <span class="flex-1 h-1.5 rounded-full bg-border overflow-hidden">
+              <span class="block h-full rounded-full transition-all"
+                [class.bg-primary]="progress.done < progress.total"
+                [class.bg-success]="progress.done === progress.total"
+                [style.width.%]="progress.percent"></span>
+            </span>
           </div>
-          }
-
-
-          @if (task.deadline) {
-          <div>
-            <p class="input-label">
-              Deadline
-            </p>
-            <div class="mt-1 flex items-center gap-2 text-danger text-sm">
-              <span class="material-symbols-rounded">
-                warning
-              </span>
-              {{ task.deadline }}
-            </div>
-          </div>
-          }
-
-          <div>
-            <p class="input-label">
-              Status
-            </p>
-            <p class="mt-1 text-sm font-bold" [class.text-success]="liveTask().completed" [class.text-warning]="!liveTask().completed">
-              {{ liveTask().completed ? 'Completed' : 'Pending' }}
-              @if(liveTask().completed && liveTask().completedAt) {
-                <span class="text-text-secondary font-medium"> at: {{ liveTask().completedAt }}</span>
-              }
-            </p>
-          </div>
-            @if (isOverdue(task, today())) {
-              <div class="text-danger uppercase font-bold text-center w-full">
-                task overdue!
-              </div>
+          <ul class="mt-2 flex flex-col gap-1.5">
+            @for (subtask of t.subtasks; track subtask.id) {
+            <li class="flex items-start gap-2 text-sm">
+              <input type="checkbox" class="round-checkbox mt-0.5 shrink-0"
+                [checked]="subtask.completed" (change)="toggleViewSubtask(subtask.id)" />
+              <span class="min-w-0 wrap-break-word"
+                [class.line-through]="subtask.completed"
+                [class.text-text-secondary]="subtask.completed">{{ subtask.title }}</span>
+            </li>
             }
+          </ul>
         </div>
+        }
 
-        <div class="flex flex-col gap-6 px-20">
-        @if (task.tag; as tag) {            
-            <div>
-              <p class="input-label">
-                Tag
-              </p>
-              <span class="inline-block px-3 rounded-full font-bold text-on-primary"
-                [style.background]="tag.color">
-                {{ tag.name | uppercase }}
-              </span>
-            </div>
-          @if (tag.icon; as icon) {
-            <div class="">
-              <p class="input-label">Icon</p>
-              <div>
-                <img
-                  [src]="'app-icon://' + icon"
-                  class="w-30 h-30 rounded object-cover"
-                />
-              </div>
-            </div>
-            }
-          }
+        <!-- Deadline + completion -->
+        @if (t.deadline || (t.completed && t.completedAt)) {
+        <div class="flex flex-wrap gap-8">
+          @if (t.deadline) {
+          <div>
+            <p class="input-label">Deadline</p>
+            <p class="mt-1 text-sm font-semibold text-text">{{ t.deadline | date: 'EEE, d MMM yyyy' }}</p>
           </div>
+          }
+          @if (t.completed && t.completedAt) {
+          <div>
+            <p class="input-label">Completed on</p>
+            <p class="mt-1 text-sm font-semibold text-success">{{ t.completedAt | date: 'EEE, d MMM yyyy' }}</p>
+          </div>
+          }
+        </div>
+        }
+
+        <!-- Notifications -->
+        @if (t.reminderEnabled && t.reminderTimes?.length) {
+        <div>
+          <p class="input-label">Notifications</p>
+          <ul class="mt-1 flex flex-col gap-1">
+            @for (reminder of t.reminderTimes; track reminder.id; let i = $index) {
+            <li class="flex items-center gap-2 text-sm text-text-secondary">
+              <span class="material-symbols-rounded text-primary" style="font-size: 16px" aria-hidden="true">notifications</span>
+              <span class="font-semibold text-text">
+                {{ reminder.value }} {{ unitLabels.find(unit => unit.value == reminder.unit)?.label ?? '' }}
+              </span>
+              before
+              @if (t.formattedReminders?.[i]; as at) {
+              <span class="text-primary">(at {{ at }})</span>
+              }
+            </li>
+            }
+          </ul>
+        </div>
+        }
+      </div>
+
+      @if (t.tag?.icon || t.meetingLink) {
+      <div class="shrink-0 w-40 pt-1 flex flex-col gap-3">
+        @if (t.tag; as tag) {
+          @if (tag.icon) {
+          <img [src]="'app-icon://' + tag.icon" [alt]="tag.name"
+            class="w-40 h-40 rounded-2xl object-cover border-2 shadow-md"
+            [style.border-color]="tag.color" />
+          }
+        }
+        @if (t.meetingLink; as link) {
+        <button type="button"
+          class="outline-button w-full justify-center whitespace-nowrap px-2 py-1 border-primary text-primary hover:text-primary-hover hover:bg-primary/20"
+          [title]="link"
+          (click)="openMeetingLink()">
+          <span class="material-symbols-rounded" style="font-size: 20px;" aria-hidden="true">videocam</span>
+          Join Meeting
+        </button>
+        }
+      </div>
+      }
       </div>
       <div class="sticky bottom-0 border-t p-2 z-10 flex shrink-0 justify-end">
         <button 
@@ -242,12 +264,187 @@
 
         </div>
 
+        <div>
+          <p class="input-label">
+            Description
+          </p>
+          <textarea type="text" 
+            #description 
+            maxlength="1000"
+            placeholder="e.g. This task is about finding the bees that escaped..."
+            class="input-text max-h-40 min-h-25"
+            [value]="editableTask()?.description" 
+            (input)="updateTaskField('description', description.value)"
+            ></textarea>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between w-full">
+            <p class="input-label">
+              Subtasks <span class="text-primary bg-on-primary rounded p-1">new💡</span>
+              <span class="ml-1 text-text-secondary font-normal">
+                {{ editableTask()?.subtasks?.length ?? 0 }}/{{ maxSubtasks }}
+              </span>
+            </p>
+            <button type="button"
+              class="outline-button px-2 py-1 border-primary text-primary hover:text-primary-hover"
+              aria-label="Add subtask"
+              [disabled]="(editableTask()?.subtasks?.length ?? 0) >= maxSubtasks"
+              [title]="(editableTask()?.subtasks?.length ?? 0) >= maxSubtasks
+                ? 'Maximum of ' + maxSubtasks + ' subtasks reached' : 'Add subtask'"
+              (click)="addSubtask()">
+              <span class="material-symbols-rounded" style="font-size: 20px;" aria-hidden="true">add</span>
+              Add subtask
+            </button>
+          </div>
+
+          <div class="mt-2 flex flex-col gap-2" [class.py-2]="editableTask()?.subtasks?.length">
+            @for (subtask of editableTask()?.subtasks ?? []; track subtask.id) {
+            <span class="flex gap-4 items-center">
+              <input type="checkbox" class="round-checkbox"
+                [checked]="subtask.completed"
+                (change)="updateSubtask(subtask.id, { completed: !subtask.completed })" />
+              <input
+                type="text" [id]="'subtask-' + subtask.id"
+                placeholder="e.g. Find Maya bee"
+                maxlength="500"
+                class="input-text"
+                [class.line-through]="subtask.completed"
+                [value]="subtask.title"
+                (input)="updateSubtask(subtask.id, { title: $any($event.target).value })"
+                (keydown.enter)="onSubtaskEnter($event)"
+                />
+              <button type="button" class="remove-btn icon-button" title="Remove subtask"
+                (click)="removeSubtask(subtask.id)">
+                <i class="material-symbols-rounded"> delete </i>
+              </button>
+            </span>
+            } @empty {
+            <p class="text-text-secondary self-center text-sm pt-4">
+              Divide and conquer! Break your task into smaller subtasks.
+            </p>
+            }
+          </div>
+        </div>
+
+        <!-- Context: tag + meeting link -->
+        <div class="flex gap-4 items-start">
+          <div>
+            <p class="input-label">
+              Tag
+            </p>
+            <span class="flex gap-4 items-center">
+              <select #tagSelect name="tag" class="w-35"
+                [ngModel]="editableTask()?.tagId ?? 'none'" (ngModelChange)="updateTag($event)">
+                <option value="none">None</option>
+
+                @for (tag of tags(); track tag.id) {
+                <option [value]="tag.id"
+                  [style.background]="tag.id? tag.color : ''">
+                  {{ tag.name | titlecase}}
+                </option>
+                }
+              </select>
+
+              <span class="text-xs font-bold text-on-primary px-1 py-1 rounded-full" 
+                [style.background]="selectedTag()?.color" style="font-size: 10px">
+              @if (selectedTag()?.icon){
+                <img
+                  [src]="'app-icon://' + selectedTag()?.icon"
+                  class="w-6 h-6 rounded object-cover inline-block"/>
+              } @else {
+                <div class="w-6 h-6 rounded"></div>
+              }
+              </span>
+          </span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="input-label">
+            Meeting link
+          </p>
+          <span class="flex items-center gap-2">
+            <input
+              type="text" inputmode="url" id="meeting-link"
+              maxlength="2048"
+              placeholder="Paste a Zoom / Teams / Meet link"
+              class="input-text"
+              [ngStyle]="meetingLinkError() ? {'border-color': 'var(--color-danger)'} : {}"
+              [attr.aria-invalid]="meetingLinkError()"
+              [value]="editableTask()?.meetingLink ?? ''"
+              (input)="setMeetingLink($any($event.target).value)"
+              (blur)="meetingLinkTouched.set(true)"
+              />
+            <span class="material-symbols-rounded text-text-secondary" aria-hidden="true">link</span>
+            @if (editableTask()?.meetingLink) {
+              <button
+                type="button"
+                class="icon-button p-1 text-text-secondary hover:text-danger"
+                title="Clear meeting link"
+                aria-label="Clear meeting link"
+                (click)="setMeetingLink('')">
+                <span class="material-symbols-rounded" aria-hidden="true">close</span>
+              </button>
+            }
+          </span>
+          @if (meetingLinkError()) {
+            <div class="text-danger text-sm font-semibold">
+              Enter a web link, e.g. https://zoom.us/j/123456
+            </div>
+          }
+        </div>
+        </div>
+
+        <!-- Deadline (+ completion date) -->
+        <div class="flex gap-4 items-start">
+        <div>
+          <p class="input-label">
+            Deadline
+          </p>
+          <div class="flex flex-col justify-center">
+            <input 
+              #deadlineDate 
+              type="date" 
+              [value]="editableTask()?.deadline ?? ''"
+              [min]="editableTask()?.date ?? ''"
+              (change)="setDeadline($event)"
+              class="input-text"
+              [ngStyle]="isOverdue(editableTask(), today()) ? {'border-color': 'var(--color-danger)'} : {}"
+              />
+
+          </div>
+            @if (isOverdue(task, today())) {
+              <div class="text-danger uppercase font-bold text-center w-full mt-2 ">
+                task overdue!
+              </div>
+            }
+        </div>
+
+        @if (editableTask()?.completed && editableTask()?.deadline) {
+        <div>
+          <p class="input-label">
+            Completed on
+          </p>
+          <input
+            type="date" id="task-completed-at"
+            class="input-text"
+            [value]="editableTask()?.completedAt ?? editableTask()?.date ?? ''"
+            [min]="editableTask()?.date ?? ''"
+            [max]="today()"
+            (change)="setCompletedAt($event)"
+            />
+          <p class="mt-1 text-xs text-text-secondary">
+            Between the task's date and today.
+          </p>
+        </div>
+        }
+        </div>
+
         <!-- Notifications -->
         <div>
           <p class="input-label">
             Notifications
           </p>
-          <div class="px-2 py-2">
+          <div class="px-2">
             @if (!notificationService.notificationsSupported()) {
               <p class="mb-2 flex items-start gap-1 text-sm text-warning">
                 <span class="material-symbols-rounded" aria-hidden="true">warning</span>
@@ -255,7 +452,7 @@
               </p>
             } 
 
-            <div class="flex items-center gap-2  pb-2">
+            <div class="flex items-center gap-2">
               <div class="flex items-center flex-1 gap-2">
               <input
                 type="checkbox" 
@@ -299,7 +496,7 @@
 
             </div>
 
-            <ul class="flex flex-col gap-3">
+            <ul class="flex flex-col gap-3" [class.py-2]="editableTask()?.reminderTimes?.length">
               @for (reminder of editableTask()?.reminderTimes ?? []; track reminder.id) {
                   <li class="flex items-center gap-2 w-full">
                     <span class="ml-10 mr-3 w-2 h-2 rounded-full bg-primary shrink-0"></span>
@@ -340,142 +537,14 @@
                   </li>
                 }@empty {
                   @if (editableTask()?.reminderEnabled) {
-                    <span class="text-text-secondary self-center text-sm p-4"> You need to add a reminder to be notified! :)  </span>
+                    <span class="text-text-secondary self-center text-sm pt-4">
+                      You need to add a reminder to be notified! :)  
+                    </span>
                   }
                 }
             </ul>
           </div>
         </div>
-
-        <div>
-          <p class="input-label">
-            Description
-          </p>
-          <textarea type="text" 
-            #description 
-            maxlength="1000"
-            placeholder="e.g. This task is about finding the bees that escaped..."
-            class="input-text max-h-40 min-h-25"
-            [value]="editableTask()?.description" 
-            (input)="updateTaskField('description', description.value)"
-            ></textarea>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between w-full">
-            <p class="input-label">
-              Subtasks <span class="text-primary bg-on-primary rounded p-1">new💡</span>
-              <span class="ml-1 text-text-secondary font-normal">
-                {{ editableTask()?.subtasks?.length ?? 0 }}/{{ maxSubtasks }}
-              </span>
-            </p>
-            <button type="button"
-                class="outline-button p-2 pr-2 border-primary text-primary hover:bg-primary/10 hover:border-primary disabled:opacity-50"
-                [disabled]="(editableTask()?.subtasks?.length ?? 0) >= maxSubtasks"
-                (click)="addSubtask()">
-                <i class="material-symbols-rounded"> add </i>
-                Add Subtask
-            </button>
-          </div>
-
-          <div class="mt-2 flex flex-col gap-2">
-            @for (subtask of editableTask()?.subtasks ?? []; track subtask.id) {
-            <span class="flex gap-4 items-center">
-              <input type="checkbox" class="round-checkbox"
-                [checked]="subtask.completed"
-                (change)="updateSubtask(subtask.id, { completed: !subtask.completed })" />
-              <input
-                type="text" [id]="'subtask-' + subtask.id"
-                placeholder="Find Maya bee"
-                maxlength="500"
-                class="input-text"
-                [class.line-through]="subtask.completed"
-                [value]="subtask.title"
-                (input)="updateSubtask(subtask.id, { title: $any($event.target).value })"
-                (keydown.enter)="onSubtaskEnter($event)"
-                />
-              <button type="button" class="remove-btn icon-button" title="Remove subtask"
-                (click)="removeSubtask(subtask.id)">
-                <i class="material-symbols-rounded"> delete </i>
-              </button>
-            </span>
-            } @empty {
-            <p class="text-sm text-text-secondary italic">
-              Divide and conquer! Break your task into smaller subtasks.
-            </p>
-            }
-          </div>
-        </div>
-        <div>
-          <p class="input-label">
-            Tag
-          </p>
-          <span class="flex gap-4 items-center">
-            <select #tagSelect name="tag" class="w-35"
-              [ngModel]="editableTask()?.tagId ?? 'none'" (ngModelChange)="updateTag($event)">
-              <option value="none">None</option>
-
-              @for (tag of tags(); track tag.id) {
-              <option [value]="tag.id"
-                [style.background]="tag.id? tag.color : ''">
-                {{ tag.name | titlecase}}
-              </option>
-              }
-            </select>
-
-            <span class="text-xs font-bold text-on-primary px-1 py-1 rounded-full" 
-              [style.background]="selectedTag()?.color" style="font-size: 10px">
-            @if (selectedTag()?.icon){
-              <img
-                [src]="'app-icon://' + selectedTag()?.icon"
-                class="w-6 h-6 rounded object-cover inline-block"/>
-            } @else {
-              <div class="w-6 h-6 rounded"></div>
-            }
-            </span>
-        </span>
-        </div>
-
-        <div>
-          <p class="input-label">
-            Deadline
-          <div class="flex flex-col justify-center">
-            <input 
-              #deadlineDate 
-              type="date" 
-              [value]="editableTask()?.deadline ?? ''"
-              [min]="editableTask()?.date ?? ''"
-              (change)="setDeadline($event)"
-              class="input-text rounded-lg border-2 border-border bg-surface text-text p-2 text-sm"
-              [ngClass]="isOverdue(editableTask(), today()) ? 'border-danger':''"
-              />
-
-          </div>
-            @if (isOverdue(task, today())) {
-              <div class="text-danger uppercase font-bold text-center w-full mt-2 ">
-                task overdue!
-              </div>
-            }
-        </div>
-
-        @if (editableTask()?.completed && editableTask()?.deadline) {
-        <div>
-          <p class="input-label">
-            Completed on
-          </p>
-          <input
-            type="date" id="task-completed-at"
-            class="input-text rounded-lg border-2 border-border bg-surface text-text p-2 text-sm"
-            [value]="editableTask()?.completedAt ?? editableTask()?.date ?? ''"
-            [min]="editableTask()?.date ?? ''"
-            [max]="today()"
-            (change)="setCompletedAt($event)"
-            />
-          <p class="mt-1 text-xs text-text-secondary">
-            Between the task's date and today.
-          </p>
-        </div>
-        }
       </form>
       <div class="sticky bottom-0 z-10 flex shrink-0 items-center gap-2 justify-end border-t border-border bg-surface py-2">
         <button type="submit" form="edit-form"

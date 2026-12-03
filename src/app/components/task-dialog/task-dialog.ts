@@ -9,6 +9,8 @@ import { DEFAULT_REMINDER, NotificationService, UNIT_LABELS } from '../../servic
 import { DateService } from '../../services/date.service';
 import { LinkifyPipe } from '../../helpers/linkify.pipe';
 import { SubtaskProgressPipe } from '../../helpers/subtask-progress.pipe';
+import { toWebUrl } from '../../helpers/url.helper';
+import { DeadlineLabel, deadlineLabel } from '../../helpers/deadline.helper';
 
 @Component({
   selector: 'app-task-dialog',
@@ -26,6 +28,10 @@ export class TaskDialog {
   titleInput!: ElementRef<HTMLInputElement>;
 
   highlightTitle = signal(false);
+  meetingLinkTouched = signal(false);
+  protected readonly meetingLinkError = computed(() =>
+    this.meetingLinkTouched() && toWebUrl(this.editableTask()?.meetingLink) === null
+  );
   unitLabels = UNIT_LABELS;
 
   private tasksService: TasksService = inject(TasksService);
@@ -47,12 +53,17 @@ export class TaskDialog {
   protected readonly maxSubtasks = MAX_SUBTASKS;
 
   private readonly taskId = signal<number | null>(null);
+  protected readonly deadlineView = computed<DeadlineLabel | null>(() =>
+    deadlineLabel(this.liveTask(), this.today())
+  );
+
   protected readonly liveTask = computed(() =>
     this.tasks().find(candidate => candidate.id === this.taskId()) ?? this.task
   );
 
   ngOnChanges(): void {
     this.highlightTitle.set(false);
+    this.meetingLinkTouched.set(false);
     this.taskId.set(this.task?.id ?? null);
 
     if (this.action === 'edit' || this.action === 'create') {
@@ -135,8 +146,6 @@ export class TaskDialog {
     this.updateTaskField('reminderTimes', updatedReminders);
   }
 
-  //// Subtasks (edit form: changes the draft, saved with the form) ////
-
   protected addSubtask(): void {
     const subtasks = this.editableTask()?.subtasks ?? [];
     if (subtasks.length >= MAX_SUBTASKS) return;
@@ -144,7 +153,6 @@ export class TaskDialog {
     const id = subtasks.reduce((max, subtask) => Math.max(max, subtask.id), -1) + 1;
     this.updateTaskField('subtasks', [...subtasks, { id, title: '', completed: false }]);
 
-    // Wait for the new row to render, then put the cursor in it.
     setTimeout(() => document.getElementById(`subtask-${id}`)?.focus());
   }
 
@@ -160,13 +168,10 @@ export class TaskDialog {
     this.updateTaskField('subtasks', subtasks.filter(subtask => subtask.id !== id));
   }
 
-  /** Enter in a subtask adds the next one instead of submitting the form. */
   protected onSubtaskEnter(event: Event): void {
     event.preventDefault();
     this.addSubtask();
   }
-
-  //// Subtasks (view mode: saved immediately) ////
 
   protected toggleViewSubtask(subtaskId: number): void {
     this.tasksService.toggleSubtask(this.task.id, subtaskId);
@@ -215,12 +220,20 @@ export class TaskDialog {
       .filter(subtask => subtask.title)
       .slice(0, MAX_SUBTASKS);
 
-    const completed = subtasks.length > 0 && subtasks.every(sub => sub.completed);
+    const completed = subtasks.length
+      ? subtasks.every(subtask => subtask.completed)
+      : editable.completed;
 
-    const completedAt = editable.completed && editable.deadline
-      ? this.clampCompletedAt(editable.completedAt ?? editable.date, editable.date)
+    const completedAt = completed && editable.deadline
+      ? this.clampCompletedAt(editable.completedAt ?? this.today(), editable.date)
       : undefined;
 
+    const meetingLink = toWebUrl(editable.meetingLink);
+    if (meetingLink === null) {
+      this.meetingLinkTouched.set(true);
+      document.getElementById('meeting-link')?.focus();
+      return;
+    }
 
     const taskToSave = {
       ...editable,
@@ -228,6 +241,7 @@ export class TaskDialog {
       title,
       description,
       completedAt,
+      meetingLink,
       reminderTimes: distinctReminders,
       subtasks: subtasks.length ? subtasks : undefined,
     }
@@ -249,6 +263,7 @@ export class TaskDialog {
     this.originalTask = null;
     this.editableTask.set(null);
     this.highlightTitle.set(false);
+    this.meetingLinkTouched.set(false);
   }
 
   protected setDeadline(event: Event): void {
@@ -279,6 +294,15 @@ export class TaskDialog {
     if (completedAt > today) return today;
     if (completedAt < startDate) return startDate;
     return completedAt;
+  }
+
+  protected setMeetingLink(value: string): void {
+    this.updateTaskField('meetingLink', value || undefined);
+  }
+
+  protected openMeetingLink(): void {
+    const url = toWebUrl(this.liveTask().meetingLink);
+    if (url) window.location.href = url;
   }
 
   clearTime(): void {
@@ -321,7 +345,8 @@ export class TaskDialog {
       editable.completedAt !== original.completedAt ||
       editable.reminderEnabled !== original.reminderEnabled ||
       JSON.stringify(editable.reminderTimes) !== JSON.stringify(original.reminderTimes) ||
-      JSON.stringify(editable.subtasks ?? []) !== JSON.stringify(original.subtasks ?? [])
+      JSON.stringify(editable.subtasks ?? []) !== JSON.stringify(original.subtasks ?? []) ||
+      (editable.meetingLink ?? '') !== (original.meetingLink ?? '')
     );
   }
 
