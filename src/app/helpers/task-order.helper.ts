@@ -1,7 +1,7 @@
 import { Task } from '../types/all-types';
 
 export function compareTasksInDay(a: Task, b: Task): number {
-  if (a.completed !== b.completed) return a.completed ? -1 : 1;
+  if (a.completed !== b.completed) return a.completed ? 1 : -1;
 
   if (!a.completed) {
     const aHasOrder = a.order != null;

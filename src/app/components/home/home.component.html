@@ -78,17 +78,32 @@
 
     <div class="flex-1 py-1 min-h-0 overflow-y-auto overflow-x-hidden cursor-pointer" title='Double Click to create a new task'
       (dblclick)="newTask(getDateKey(day))">
-      @for (
-      task of getTasksForDay((day | date: "yyyy-MM-dd") ?? "");
-      track task.id
-      ) {
+      @let dateKey = (day | date: 'yyyy-MM-dd') ?? '';
+      @let groups = getTaskGroupsForDay(dateKey);
+      @let showDivider = groups.pending.length > 0 && groups.completed.length > 0;
 
-      <div class="mx-3 min-w-0 overflow-hidden cursor-pointer active:bg-gray-800 rounded-2xl" cdkDrag [cdkDragData]="task"
-        (dblclick)="$event.stopPropagation(); viewTask(task)">
+      @for (task of groups.pending; track task.id; let lastPending = $last) {
+        <div class="mx-3 min-w-0 overflow-hidden cursor-pointer active:bg-gray-800 rounded-2xl" cdkDrag [cdkDragData]="task"
+          (dblclick)="$event.stopPropagation(); viewTask(task)">
+          <ng-container
+            *ngTemplateOutlet="taskTemplate; context: { $implicit: task, date: dateKey, hideBorder: lastPending && showDivider }"></ng-container>
+        </div>
+      }
 
-        <ng-container
-          *ngTemplateOutlet="taskTemplate; context: { $implicit: task, date: (day | date: 'yyyy-MM-dd') }"></ng-container>
-      </div>
+      @if (showDivider) {
+        <div class="mx-4 my-2 flex text-success items-center gap-2 text-xs">
+          <span class="flex-1 h-px bg-on-success"></span>
+          <span>{{ groups.completed.length }}/{{ groups.pending.length + groups.completed.length }} completed </span>
+          <span class="flex-1 h-px bg-on-success"></span>
+        </div>
+      }
+
+      @for (task of groups.completed; track task.id) {
+        <div class="mx-3 min-w-0 overflow-hidden cursor-pointer active:bg-gray-800 rounded-2xl" cdkDrag [cdkDragData]="task"
+          (dblclick)="$event.stopPropagation(); viewTask(task)">
+          <ng-container
+            *ngTemplateOutlet="taskTemplate; context: { $implicit: task, date: dateKey }"></ng-container>
+        </div>
       }
     </div>
 
@@ -124,9 +139,10 @@
   </button>
 </div>
 
-<ng-template #taskTemplate let-task let-date="date">
+<ng-template #taskTemplate let-task let-date="date" let-hideBorder="hideBorder">
   <div class="group w-full min-w-0 flex flex-col overflow-hidden rounded-xl p-2
-    border-b border-border transition-all duration-150 rgb(var(--primary) / 0.3)"
+    border-border transition-all duration-150 rgb(var(--primary) / 0.3)"
+    [class.border-b]="!hideBorder"
     [ngClass]="isOverdue(task, date) ? 'bg-danger/10 border-danger' : ''" title="Double Click to edit task">
 
   <div class="relative w-full min-w-0 flex flex-row items-start gap-2">

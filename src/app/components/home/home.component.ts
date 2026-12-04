@@ -93,6 +93,14 @@ export class HomeComponent {
     return this.allTasksForDay(date).filter(task => this.isVisible(task));
   }
 
+  getTaskGroupsForDay(date: string): { pending: TaskCard[]; completed: TaskCard[] } {
+    const tasks = this.getTasksForDay(date);
+    return {
+      pending: tasks.filter(task => !task.completed),
+      completed: tasks.filter(task => task.completed),
+    };
+  }
+
   private allTasksForDay(date: string): TaskCard[] {
     const today = this.currentDate();
     return this.tasks()
