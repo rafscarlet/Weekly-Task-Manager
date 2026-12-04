@@ -49,7 +49,8 @@ export interface Task {
   reminderTimes?: Reminder[];
   deadline?: string;
   tagId?: string;
-  meetingLink?: string; 
+  meetingLink?: string;
+  order?: number;
 }
 
 export interface TaskCard extends Task {

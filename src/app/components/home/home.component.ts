@@ -18,6 +18,7 @@ import { OptionsMenu } from '../options-menu/options-menu';
 import { NotificationService } from '../../services/notification.service';
 import { LinkifyPipe } from '../../helpers/linkify.pipe';
 import { SubtaskProgressPipe } from '../../helpers/subtask-progress.pipe';
+import { compareTasksInDay, insertIntoDay } from '../../helpers/task-order.helper';
 import { DeadlineLabel, deadlineDisplayDate, deadlineLabel } from '../../helpers/deadline.helper';
 
 @Component({
@@ -89,12 +90,18 @@ export class HomeComponent {
   }
 
   getTasksForDay(date: string): TaskCard[] {
+    return this.allTasksForDay(date).filter(task => this.isVisible(task));
+  }
+
+  private allTasksForDay(date: string): TaskCard[] {
     const today = this.currentDate();
-    return this.tasks().filter(task => {
-      if (task.completed && !this.showCompleted()) return false;
-      if (!task.deadline) return task.date === date;
-      return deadlineDisplayDate(task, today) === date;
-    });
+    return this.tasks()
+      .filter(task => (task.deadline ? deadlineDisplayDate(task, today) : task.date) === date)
+      .sort(compareTasksInDay);
+  }
+
+  private isVisible(task: TaskCard): boolean {
+    return this.showCompleted() || !task.completed;
   }
 
   protected readonly deadlineSummary = computed(() => {
@@ -134,9 +141,7 @@ export class HomeComponent {
     return formatDate(date, 'yyyy-MM-dd', 'en-US');
   }
 
-  //// Subtasks on cards ////
 
-  // UI-only state (not saved): which cards have their subtask list open.
   private readonly expandedSubtasks = signal<ReadonlySet<number>>(new Set());
 
   protected isSubtasksExpanded(taskId: number): boolean {
@@ -329,11 +334,36 @@ export class HomeComponent {
       return;
     }
 
-    if (task.date === targetDate) {
+    const sameColumn = event.previousContainer === event.container;
+    if (sameColumn && event.previousIndex === event.currentIndex) {
       return;
     }
 
-    this.tasksService.updateTask(task.id, { date: targetDate });
+    const newOrder = insertIntoDay(
+      this.allTasksForDay(targetDate),
+      task,
+      event.currentIndex,
+      candidate => this.isVisible(candidate),
+    );
+
+    const pending = newOrder.filter(candidate => !candidate.completed);
+    const updates = pending.map((candidate, index) => ({
+      id: candidate.id,
+      changes: { order: index } as Partial<TaskCard>,
+    }));
+
+    if (!sameColumn) {
+      const moved = updates.find(update => update.id === task.id);
+      if (moved) {
+        moved.changes.date = targetDate;
+      } else {
+        updates.push({ id: task.id, changes: { date: targetDate } });
+      }
+    }
+
+    if (updates.length) {
+      this.tasksService.updateMany(updates);
+    }
   }
 
 

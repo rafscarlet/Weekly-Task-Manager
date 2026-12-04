@@ -116,7 +116,6 @@ ipcMain.handle("app:getVersion", () => {
 
 //// Updater status ////
 
-// Single source of truth for the update state; the renderer only mirrors it.
 let updateStatus = { state: app.isPackaged ? "idle" : "disabled" };
 
 function setUpdateStatus(status) {
@@ -124,7 +123,6 @@ function setUpdateStatus(status) {
   mainWindow?.webContents.send("updater:status", updateStatus);
 }
 
-// Busy states: starting another check here would be pointless or would restart a download.
 const UPDATE_BUSY_STATES = ["checking", "downloading", "downloaded"];
 
 async function runUpdateCheck() {
@@ -163,15 +161,22 @@ ipcMain.handle("tasks:load", () => {
 
 // Notifications
 
-ipcMain.handle("show-notification", (_, title, body, taskId) => {
+ipcMain.handle("show-notification", (_, title, body, taskId, url) => {
   const notification = new Notification({
     title,
     body,
   })
 
-  notification.on("click", async () => {
+  const joinUrl = typeof url === "string" && /^https?:\/\//i.test(url) ? url : null;
+
+  notification.on("click", () => {
+    if (joinUrl) {
+      shell.openExternal(joinUrl);
+      return;
+    }
+
     if (!mainWindow) {
-      return; 
+      return;
     }
 
     if (mainWindow.isMinimized()) {
@@ -180,11 +185,6 @@ ipcMain.handle("show-notification", (_, title, body, taskId) => {
 
     mainWindow.show();
     mainWindow.focus();
-
-    if (process.platform ==="win32") {
-      const badgeIcon = await createBadgeIcon();
-      mainWindow.setOverlayIcon(badgeIcon, `${tasksCache.length} unread reminders`);
-    }
 
     mainWindow.webContents.send("notification-clicked", taskId);
 
@@ -450,8 +450,6 @@ function createWindow() {
   win.webContents.on("will-navigate", (event, url) => {
     if (url !== win.webContents.getURL()) {
       event.preventDefault();
-      // Only hand web links to the OS; other schemes (file:, ms-settings:, ...)
-      // could launch local programs.
       if (/^https?:\/\//i.test(url)) {
         shell.openExternal(url);
       } else {

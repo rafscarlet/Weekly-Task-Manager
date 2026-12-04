@@ -3,6 +3,12 @@ import { Reminder, ValueLabels } from "../types/all-types";
 import { TasksService } from "./tasks.service";
 import { ToastService } from "./toast.service";
 import { DateService } from "./date.service";
+import {
+    NotificationContent,
+    deadlineContent,
+    deadlineTriggers,
+    reminderContent,
+} from "../helpers/notification-content.helper";
 
 declare global {
   interface Window {
@@ -10,7 +16,8 @@ declare global {
       showNotification(
         title: string,
         body: string,
-        taskId: number
+        taskId: number,
+        url?: string
       ): Promise<void>;
 
             isNotificationsSupported(): Promise<boolean>;
@@ -73,9 +80,9 @@ export class NotificationService {
         }
     }
 
-    showSystemNotification(title: string, body: string, taskId: number): void {
+    showSystemNotification(title: string, body: string, taskId: number, url?: string): void {
         if (window.electronNotificationAPI) {
-            window.electronNotificationAPI.showNotification(title, body, taskId);
+            window.electronNotificationAPI.showNotification(title, body, taskId, url);
         } else {
             console.warn('Electron notification API is not available.');
         }
@@ -101,44 +108,51 @@ export class NotificationService {
         }, CHECK_EVERY);
     }
 
-    private checkReminders(isStartupReplay = false): void { 
+    private checkReminders(isStartupReplay = false): void {
         const now = new Date();
-        let notificationsAdded = false;
+        const isDue = (at: Date | null): at is Date => !!at && at > this.lastCheckAt && at <= now;
+        const due: { taskId: number; at: Date; content: NotificationContent }[] = [];
 
         this.tasks.forEach(task => {
-            if (!task.completed && task.reminderEnabled && task.reminderTimes) {
+            if (task.completed) {
+                return;
+            }
+
+            if (task.reminderEnabled && task.reminderTimes) {
                 task.reminderTimes.forEach(reminder => {
-                    const reminderTime = this.dateService.calculateReminderDate(
-                        task.date,
-                        task.time,
-                        reminder
-                    );
-
-                    if (!reminderTime || reminderTime <= this.lastCheckAt || reminderTime > now) {
-                        return;
+                    const at = this.dateService.calculateReminderDate(task.date, task.time, reminder);
+                    if (isDue(at)) {
+                        due.push({ taskId: task.id, at, content: reminderContent(task, at) });
                     }
+                });
+            }
 
-                if (!isStartupReplay) {
-                    this.showSystemNotification(
-                        `${task.title} - @${task.time}` ,
-                        "Pssst! There's probably something to remember about this task...",
-                        task.id
-                    );
+            deadlineTriggers(task).forEach(trigger => {
+                if (isDue(trigger.at)) {
+                    due.push({ taskId: task.id, at: trigger.at, content: deadlineContent(task, trigger.kind) });
                 }
-                
-                this.unreadCount++;
-                notificationsAdded = true;
+            });
+        });
 
-                this.toastService.showNotification(
-                `[${String(reminderTime.getHours()).padStart(2, '0')}:${String(reminderTime.getMinutes()).padStart(2, '0')}]: ${task.title} - @${task.time}`,
+        due.forEach(({ taskId, at, content }) => {
+            if (!isStartupReplay) {
+                this.showSystemNotification(content.title, content.body, taskId, content.url);
+            }
+
+            this.unreadCount++;
+
+            const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+            const summary = content.body.split('\n')[0];
+            this.toastService.showNotification(
+                `[${time}] ${content.title}\n${summary}`,
                 () => {
                     this.unreadCount = Math.max(0, this.unreadCount - 1);
                     void this.setUnreadBadge(this.unreadCount);
                 }
-                );
-                });
-            }
+            );
         });
+
+        const notificationsAdded = due.length > 0;
 
         this.lastCheckAt = now;
         window.electronNotificationAPI?.setNotificationCheckpoint(now.toISOString());

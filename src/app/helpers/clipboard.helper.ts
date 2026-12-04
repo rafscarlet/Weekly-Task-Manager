@@ -1,5 +1,6 @@
 import { formatDate } from '@angular/common';
 import { TaskCard } from '../types/all-types';
+import { compareTasksInDay } from './task-order.helper';
 
 export function formatTasksForClipboard(
   tasks: TaskCard[],
@@ -35,7 +36,7 @@ export function formatTasksForClipboard(
   const body = weekDays
     .map(day => {
       const key = formatDate(day, 'yyyy-MM-dd', 'en-US');
-      const dayTasks = grouped[key] ?? [];
+      const dayTasks = [...(grouped[key] ?? [])].sort(compareTasksInDay);
 
       if (!dayTasks.length) {
         return '';

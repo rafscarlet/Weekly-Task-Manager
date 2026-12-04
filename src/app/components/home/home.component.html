@@ -129,7 +129,6 @@
     border-b border-border transition-all duration-150 rgb(var(--primary) / 0.3)"
     [ngClass]="isOverdue(task, date) ? 'bg-danger/10 border-danger' : ''" title="Double Click to edit task">
 
-  <!-- Top: checkbox + task details (options button is centered on this part only) -->
   <div class="relative w-full min-w-0 flex flex-row items-start gap-2">
     <button #optionsButton type="button" class="icon-button absolute top-1/2 -translate-y-1/2 right-2 rounded-3xl 
       flex flex-col items-center p-2 border border-primary bg-surface opacity-0 

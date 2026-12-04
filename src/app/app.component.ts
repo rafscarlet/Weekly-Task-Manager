@@ -23,7 +23,6 @@ export class AppComponent implements OnInit, OnDestroy {
   private notificationService = inject(NotificationService);
   private zone = inject(NgZone);
 
-  //// Updater ////
   readonly updateStatus = signal<UpdateStatus>({ state: 'idle' });
   private offUpdateStatus?: () => void;
 

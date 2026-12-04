@@ -118,7 +118,7 @@ export class TasksService {
     this.updateTasks(tasks =>
       tasks.map(task =>
         task.id === id
-          ? this.enrichTask({ ...task, ...changes })
+          ? this.applyChanges(task, changes)
           : task
       )
     );
@@ -126,6 +126,24 @@ export class TasksService {
     if (!options.silent) {
       this.toastService.showSuccess('Task updated!');
     }
+  }
+
+  updateMany(updates: { id: number; changes: Partial<Omit<TaskCard, 'id'>> }[]): void {
+    const byId = new Map(updates.map(update => [update.id, update.changes]));
+    this.updateTasks(tasks =>
+      tasks.map(task => {
+        const changes = byId.get(task.id);
+        return changes ? this.applyChanges(task, changes) : task;
+      })
+    );
+  }
+
+  private applyChanges(task: TaskCard, changes: Partial<Omit<TaskCard, 'id'>>): TaskCard {
+    const next = { ...task, ...changes };
+    if ('date' in changes && changes.date !== task.date && !('order' in changes)) {
+      next.order = undefined;
+    }
+    return this.enrichTask(next);
   }
 
   deleteTask(id: number): void {
@@ -189,6 +207,7 @@ export class TasksService {
       completedAt: task.completedAt,
       subtasks: task.subtasks,
       meetingLink: task.meetingLink,
+      order: task.order,
       reminderEnabled: task.reminderEnabled,
       reminderTimes: task.reminderTimes,
       deadline: task.deadline,

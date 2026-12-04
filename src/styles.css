@@ -251,7 +251,6 @@
     transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
   }
 
-  /* Look disabled too, not just block clicks (e.g. "Add subtask" at the limit) */
   .outline-button:disabled {
     opacity: 0.45;
   }
@@ -316,7 +315,6 @@
       color: rgb(var(--on-danger));
       background-color: rgb(var(--danger));
   }
-  /* Small rounded info pill (task view: date, time, deadline countdown) */
   .view-chip {
     display: inline-flex;
     align-items: center;
@@ -334,7 +332,6 @@
     color: rgb(var(--primary));
   }
 
-  /* Deadline chip variants: color comes from tint/border/icon, text stays readable */
   .view-chip-warning {
     border-color: rgb(var(--warning) / 0.5);
     background: rgb(var(--warning) / 0.12);

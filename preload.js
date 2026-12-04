@@ -17,8 +17,8 @@ contextBridge.exposeInMainWorld("electronUpdater", {
 });
 
 contextBridge.exposeInMainWorld('electronNotificationAPI', {
-  showNotification: (title, body, taskId) =>
-    ipcRenderer.invoke('show-notification', title, body, taskId),
+  showNotification: (title, body, taskId, url) =>
+    ipcRenderer.invoke('show-notification', title, body, taskId, url),
 
   isNotificationsSupported: () =>
     ipcRenderer.invoke('notifications:supported'),
